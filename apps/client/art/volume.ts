@@ -27,26 +27,34 @@ function prepare(
   scale: number,
   cross: number,
 ) {
-  const base = new Uint32Array(
+  const source = new Uint32Array(
     sheet.getContext("2d")!.getImageData(0, 0, sheet.width, sheet.height).data
       .buffer,
   );
-  const w = sheet.width / count,
+  const stride = sheet.width,
+    w = stride / count,
     h = sheet.height;
+  // Store each horizontal plane contiguously, in scanline order.
+  const base = new Uint32Array(source.length);
   const planes = Array.from({ length: count }, (_, z) => {
     let x0 = w,
       y0 = h,
       x1 = 0,
       y1 = 0;
-    for (let y = 0; y < h; y++)
+    for (let y = 0; y < h; y++) {
+      const from = y * stride + z * w,
+        to = (z * h + y) * w;
       for (let x = 0; x < w; x++) {
-        if (base[y * sheet.width + z * w + x]) {
+        const color = source[from + x];
+        base[to + x] = color;
+        if (color) {
           x0 = Math.min(x0, x);
           x1 = Math.max(x1, x + 1);
           y0 = Math.min(y0, y);
           y1 = Math.max(y1, y + 1);
         }
       }
+    }
     return {
       back: (y0 - h / 2) * scale,
       front: (y1 - h / 2) * scale,
@@ -91,7 +99,9 @@ export function project(
     img = (scratch ??= g.createImageData(116, 116)),
     out = new Uint32Array(img.data.buffer);
   out.fill(0);
-  const w = sheet.width / count,
+  // Keep DOM property access out of the per-texel loop.
+  const stride = sheet.width,
+    w = stride / count,
     h = sheet.height,
     half = w * cross * 0.5,
     long = h * scale * 0.5;
@@ -121,7 +131,8 @@ export function project(
   // Opaque stack. Traversing from the roof down means the first nonempty
   // texel wins and hidden inner surfaces never need material shading.
   for (let z = count - 1; z >= 0; z--) {
-    const height = (z + 0.5) * rise,
+    const planeOffset = z * w * h,
+      height = (z + 0.5) * rise,
       zoff = height * 14 * lift,
       phase = z / (count - 1);
     const tilt = pose.roll * phase * phase * 0.76;
@@ -170,7 +181,7 @@ export function project(
         const i = Math.floor(across / cross + w / 2),
           j = Math.floor(along / scale + h / 2);
         if (j < 0 || j >= h) continue;
-        let color = i >= 0 && i < w ? base[j * sheet.width + z * w + i] : 0;
+        let color = i >= 0 && i < w ? base[j * w + planeOffset + i] : 0;
         if (hasWheel && Math.abs(across) > half - 0.43) {
           const ahead = along > 0,
             local = along - ((ahead ? front : rear) - 0.5) * h * scale;

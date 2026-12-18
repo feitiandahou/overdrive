@@ -1,92 +1,14 @@
-import { canvas, bounded, lift, squash, type Pen } from "./base";
+import { bounded, lift, squash, type Pen } from "./base";
+import { Stack, project, drawStack, tau, density } from "./solid";
+import { lettering } from "./lettering";
 
-// Each sample is one solid pixel at a world-space elevation. Project the same
-// slice stack from either camera. A depth test keeps the far rail behind glass.
-const scale = 13,
-  tau = 2 * Math.PI,
-  navy = 0x162037,
+const navy = 0x162037,
   stone = 0x697991,
   ivory = 0xffebc4,
   red = 0xec4b3c,
   gold = 0xffbe56,
   glass = 0x5fdadb,
   teal = 0x126879;
-function shade(rgb: number, v: number) {
-  const channel = (n: number) => Math.max(0, Math.min(255, (n & 255) + v));
-  return (
-    (255 << 24) |
-    (channel(rgb) << 16) |
-    (channel(rgb >> 8) << 8) |
-    channel(rgb >> 16)
-  );
-}
-class Stack {
-  points: number[] = [];
-  dot(x: number, y: number, z: number, color: number, v = 0) {
-    this.points.push(x, y, z, shade(color, v));
-  }
-  // Horizontal sections, in local art pixels. The walls have a lit and a lee side.
-  ring(z: number, r: number, color: number, inside = 0, x = 0, y = 0) {
-    for (let u = -Math.floor(r); u <= r; u++)
-      for (let v = -Math.floor(r); v <= r; v++) {
-        const d = Math.hypot(u, v);
-        if (d > r || d < inside) continue;
-        const side = d > r - 1.5;
-        this.dot(
-          u + x,
-          v + y,
-          z,
-          color,
-          side ? Math.round(((-u * 0.64 - v * 0.56) / r) * 5) * 12 - 20 : 7,
-        );
-      }
-  }
-  box(
-    x: number,
-    y: number,
-    z: number,
-    w: number,
-    d: number,
-    h: number,
-    col: number,
-  ) {
-    for (let u = 0; u < w; u++)
-      for (let v = 0; v < d; v++)
-        for (let k = 0; k < h; k++)
-          if (k === h - 1 || !u || !v || u === w - 1 || v === d - 1)
-            this.dot(
-              x + u,
-              y + v,
-              z + k,
-              col,
-              k === h - 1 ? 18 : !u ? 5 : u === w - 1 ? -51 : !v ? -11 : -25,
-            );
-  }
-  rod(
-    x: number,
-    y: number,
-    z: number,
-    X: number,
-    Y: number,
-    Z: number,
-    col: number,
-    w = 1,
-  ) {
-    const n =
-      Math.ceil(
-        Math.max(Math.abs(x - X), Math.abs(y - Y), Math.abs(z - Z)) * 1.5,
-      ) || 1;
-    for (let i = 0; i <= n; i++)
-      for (let j = 0; j < w; j++)
-        this.dot(
-          x + ((X - x) * i) / n,
-          y + ((Y - y) * i) / n,
-          z + ((Z - z) * i) / n + j,
-          col,
-          j ? 10 : -9,
-        );
-  }
-}
 function beacon(m: Stack) {
   for (let z = 0; z <= 152; z++) {
     if (z < 12)
@@ -362,56 +284,25 @@ export function monument(c: Pen, type: string, a: number) {
       recipes[type](m);
       models.set(type, m);
     }
-    const w = radius * 2,
-      h = top + radius,
-      g = canvas(w, h),
-      img = g.createImageData(w, h),
-      data = new Uint32Array(img.data.buffer);
-    const depth = new Float32Array(w * h).fill(-Infinity);
-    const C = Math.cos((step * tau) / 256),
-      S = Math.sin((step * tau) / 256),
-      p = m.points;
-    for (let i = 0; i < p.length; i += 4) {
-      const x = p[i],
-        y = p[i + 1],
-        z = p[i + 2],
-        v = x * S + y * C;
-      const index =
-        Math.round(x * C - y * S) +
-        radius +
-        (Math.round(v * squash - z * lift) + top) * w;
-      const d = v * lift + z * squash;
-      for (let j = 0; j < 4; j++) {
-        const k = index + (j & 1) + (j >> 1) * w;
-        if (d >= depth[k]) {
-          depth[k] = d;
-          data[k] = p[i + 3];
-        }
-      }
-    }
-    g.putImageData(img, 0, 0);
-    // Project the sign once without the extra sample used to seal solids.
-    if (type === "gate" && Math.abs(C) > 0.42) {
-      const sign = Math.sign(C);
-      g.translate(
-        radius - 14 * S * sign,
-        top + 14 * Math.abs(C) * squash - 67 * lift,
-      );
-      g.transform(Math.abs(C), S * sign * squash, 0, 1, 0, 0);
-      g.font = "12px fusion";
-      g.textBaseline = "middle";
-      g.textAlign = "center";
-      g.fillStyle = "#ffe899";
-      g.fillText("海 棠 里", 0, 0);
-    }
-    view = bounded(views, key, g.canvas, 40);
+    view = bounded(views, key, project(m, (step * tau) / 256, radius, top), 40);
   }
-  c.drawImage(
-    view,
-    -radius / scale,
-    -top / scale,
-    view.width / scale,
-    view.height / scale,
-  );
+  drawStack(c, view);
+  if (type === "gate") {
+    const C = Math.cos(a),
+      S = Math.sin(a),
+      side = Math.sign(C);
+    c.save();
+    c.scale(1 / density, 1 / density);
+    c.transform(
+      Math.abs(C),
+      S * side * squash,
+      0,
+      1,
+      -14 * S * side,
+      14 * Math.abs(C) * squash - 67 * lift,
+    );
+    lettering(c, "海棠里", 0, 0, 62, 23, "#ffef9e");
+    c.restore();
+  }
   return true;
 }

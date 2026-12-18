@@ -27,21 +27,22 @@ export function vehicle(id: number, m = setup()) {
     lamp = ["#fffbc6", "#86edff", "#ffbb77"][m[4]];
   if (id < 6) {
     const source = fleet[id],
-      W = source.width / 28,
+      stride = source.width,
+      W = stride / 28,
       H = source.height;
     if (!Number.isInteger(W) || W < 20 || H < 40)
       throw Error("Invalid slice strip " + id);
-    const c = canvas(source.width, H);
+    const c = canvas(stride, H, { willReadFrequently: true });
     c.drawImage(source, 0, 0);
-    let frame = c.getImageData(0, 0, source.width, H),
+    let frame = c.getImageData(0, 0, stride, H),
       d = frame.data,
       n = parseInt(paint.slice(1), 16);
     for (let i = 0; i < d.length; i += 4) {
       if (!d[i + 3]) continue;
       let p = i >> 2,
         x = ((p % W) * 36) / W,
-        y = (Math.floor(p / source.width) * 79) / H,
-        z = Math.floor((p % source.width) / W);
+        y = (Math.floor(p / stride) * 79) / H,
+        z = Math.floor((p % stride) / W);
       const glass = z > 12 && d[i + 2] > d[i] * 1.2;
       const trim = z < 7 || (y > 75 && z < 16) || (y < 4 && z < 15);
       const material =

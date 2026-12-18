@@ -47,8 +47,8 @@ test("radio requires arrival, awards a single grid and closes when it starts", (
   assert.equal(w.races.spotlight(w.tick), undefined);
   assert.equal(b.race?.bonus, 200);
   assert.equal(b.race?.end, bulletin.end);
-  w.races.leave(a);
-  w.races.leave(b);
+  w.races.leave(a, w.tick);
+  w.races.leave(b, w.tick);
   w.tick += 1000;
   Object.assign(b.car, body(places[3], 0));
   w.command(b, { kind: "join" });

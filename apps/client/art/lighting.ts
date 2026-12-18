@@ -107,7 +107,7 @@ export function shadow(c: Pen, o: Obj, s: Sky, block: boolean, low: boolean) {
   }
   c.restore();
 }
-export function carShadow(c: Pen, o: Actor, sky: Sky, lights: Obj[]) {
+export function carShadow(c: Pen, o: Actor, sky: Sky, lights: XY[]) {
   let dx = sky.dx * 0.65,
     dy = sky.dy * 0.65,
     bright = 0.34;
@@ -243,7 +243,7 @@ export function glitter(
       width = 0.14 + (0.34 + 0.75 * Math.abs(wobble)) * (i % 3 ? 1 : 1.54);
     c.globalAlpha = strength * (1 - i / 32) * (0.75 + 0.24 * wobble);
     c.fillRect(
-      (o.type === "lamp" ? 1 : 0) - width * 0.5 + wobble * 0.24,
+      -width * 0.5 + wobble * 0.24,
       0.19 + i * (water ? 0.28 : 0.175),
       width,
       i % 5 ? 0.1 : 0.18,

@@ -3,8 +3,23 @@ import { cleanSettings, Store } from "./store";
 import { dist, places, spawn, street, Grid } from "../../packages/map-data";
 import { step, speed, body, collide } from "../../packages/physics";
 import { type Actor, type State } from "../../packages/protocol";
-import { Races, arrival } from "./races";
+import { Races, type RaceStep } from "./races";
 import { Traffic } from "./traffic";
+// Ordered parking bays, then overflow lanes clear of the waterfront junctions.
+export const spawnSlots = [spawn];
+for (let i = 1; i < 16; i++)
+  spawnSlots.push({
+    x: [4.9, 12, 17, -17, -21, 7, 14, 19][i % 8],
+    y: i < 8 ? 2 : -2,
+    a: spawn.a,
+  });
+for (let ring = 0; ring < 21; ring++)
+  for (const side of [1, -1]) {
+    const x = (ring + 0.5) * 5.6 * side;
+    if (Math.abs(x - 24) < 6 || Math.abs(x + 29) < 6) continue;
+    spawnSlots.push({ x, y: 14.65, a: 0 }, { x, y: 9.35, a: Math.PI });
+  }
+
 export class World {
   users = new Map<string, Driver>();
   tick = 0;
@@ -23,37 +38,16 @@ export class World {
     if (!p) {
       p = new Driver(acc.id, acc.profile, this.store, send);
       const occupied = [...this.users.values()];
-      let best = { ...spawn };
-      for (let i = 0; i < 100; i++) {
-        let spot =
-          i === 0
-            ? spawn
-            : {
-                x: [4.9, 12, 17, -17, -21, 7, 14, 19][i % 8],
-                y: 2 - Math.floor(i / 8) * 4,
-                a: spawn.a,
-              };
-        if (occupied.every((o) => dist(o.car, spot) > 4.3) && spot.y >= -3) {
-          best = spot;
-          break;
-        }
-        if (i >= 16) {
-          // Busy waterfront. Expand in both directions, facing traffic,
-          // and keep the nearest crossing and start line clear.
-          const ring = Math.floor((i - 16) / 4),
-            x = (ring + 0.5) * 5.6 * (i % 4 < 2 ? 1 : -1);
-          if (Math.abs(x - 24) < 6 || Math.abs(x + 29) < 6) continue;
-          const extra = { x, y: i % 2 ? 9.35 : 14.65, a: i % 2 ? Math.PI : 0 };
-          if (
-            occupied.every((o) => dist(o.car, extra) > 5) &&
-            this.traffic.bots.every((o) => dist(o, extra) > 6)
-          ) {
-            best = extra;
-            break;
-          }
-        }
-      }
+      const best =
+        spawnSlots.find((spot) => {
+          const road = spot.y > 6;
+          return (
+            occupied.every((o) => dist(o.car, spot) > (road ? 5 : 4.3)) &&
+            (!road || this.traffic.bots.every((o) => dist(o, spot) > 6))
+          );
+        }) ?? spawn;
       Object.assign(p.car, best);
+      p.safe = { ...best };
       this.users.set(p.id, p);
     }
     p.offline = 0;
@@ -121,13 +115,13 @@ export class World {
     let t = ++this.tick;
     for (const p of this.users.values())
       if (p.offline && p.offline < t) {
-        this.races.leave(p);
+        this.races.leave(p, t);
         this.users.delete(p.id);
       }
     const all = [...this.users.values()];
     this.races.update(t, all);
     this.traffic.step(t, all, this.rain);
-    const arrivals: { p: Driver; at: number }[] = [];
+    const steps: RaceStep[] = [];
     for (const p of all) {
       const c = p.car;
       if (p.offline || t - p.inputAt > 30) p.keys = 0;
@@ -143,12 +137,10 @@ export class World {
         y = c.y;
       step(c, p.keys, p.config, this.rain);
       if (p.race?.phase === "竞速") {
-        p.meters += Math.hypot(c.x - x, c.y - y);
         p.peak = Math.max(p.peak, speed(c));
-        const f = arrival(x, y, c, places[p.race.end]);
-        if (f !== undefined) arrivals.push({ p, at: t + f });
+        steps.push({ p, x, y });
       }
-      if (!p.law && !p.race && t % 120 === 0 && street(c) && speed(c) > 3)
+      if (t % 120 === 0 && street(c) && speed(c) > 3)
         p.safe = { x: c.x, y: c.y, a: c.a };
       if (t % 30 === 0 && !p.offline)
         places.forEach((l, i) => {
@@ -161,8 +153,7 @@ export class World {
           }
         });
     }
-    for (const { p, at } of arrivals.sort((a, b) => a.at - b.at))
-      this.races.finish(p, at);
+    if (steps.length) this.races.finish(t, steps);
     for (let i = 0; i < all.length; i++) {
       const p = all[i],
         c = p.car;
@@ -172,7 +163,7 @@ export class World {
         if (b.race?.phase === "发车" || dist(c, b.car) > 6) continue;
         collide(c, b.car, c.car, b.car.car);
       }
-      this.traffic.enforce(t, p, () => this.races.leave(p));
+      this.traffic.enforce(t, p, () => this.races.leave(p, t));
     }
   }
   sync() {

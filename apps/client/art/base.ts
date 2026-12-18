@@ -1,9 +1,13 @@
 export type Pen = CanvasRenderingContext2D;
-export function canvas(w: number, h: number) {
+export function canvas(
+  w: number,
+  h: number,
+  options?: CanvasRenderingContext2DSettings,
+) {
   let e = document.createElement("canvas");
   e.width = Math.ceil(w);
   e.height = Math.ceil(h);
-  let c = e.getContext("2d")!;
+  let c = e.getContext("2d", options)!;
   c.imageSmoothingEnabled = false;
   return c;
 }

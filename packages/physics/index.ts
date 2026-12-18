@@ -80,14 +80,17 @@ export function step(
   p.a = wrap(p.a + p.yaw * dt);
   const throttle = (k & 1 ? 1 : 0) - (k & 2 ? 1 : 0),
     braking = f * throttle < 0;
+  const surfaceGrip = wet ? (c.wetGrip ?? 0.81) : 1;
   const grip =
     c.grip *
-    (wet ? (c.wetGrip ?? 0.81) : 1) *
+    surfaceGrip *
     (asphalt ? 1 : 0.68) *
     (1 - 0.89 * p.drift + p.drift * catchGrip * 0.34) *
     (counter ? 1.19 : 1);
+  // Use half the lateral grip loss under braking to keep wet stops predictable.
+  const brake = c.brake * (1 + surfaceGrip) * 0.5;
   f +=
-    (braking ? c.brake : throttle < 0 ? 5 : c.acc * (boost ? 1.55 : 1)) *
+    (braking ? brake : throttle < 0 ? 5 : c.acc * (boost ? 1.55 : 1)) *
     throttle *
     dt;
   let cap = (throttle < 0 && f < 0 ? 13 : c.top / 3.6) * (boost ? 1.15 : 1);

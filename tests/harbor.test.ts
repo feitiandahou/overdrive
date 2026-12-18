@@ -91,6 +91,54 @@ test("short gear trades terminal speed for launch, wet compound trades dry grip 
     dry.grip > rain.grip && dry.grip * dry.wetGrip < rain.grip * rain.wetGrip,
   );
 });
+test("wet braking respects tyre compound, dry straight braking stays unchanged", () => {
+  for (const id of cars.keys()) {
+    function stop(tyre: number, wet: boolean) {
+      const parts = setup();
+      parts[7] = tyre;
+      const p = { ...body({ x: -342, y: 10 }, 0), vx: 29 };
+      const config = spec(id, parts);
+      for (let i = 0; i < 240 && p.vx > 0; i++) step(p, 2, config, wet);
+      assert(p.vx <= 0 && !p.hit);
+      return p.x;
+    }
+    const dry = stop(0, false);
+    assert.equal(stop(3, false), dry);
+    assert.equal(stop(2, false), dry);
+    assert(dry < stop(3, true));
+    assert(stop(3, true) < stop(0, true));
+    assert(stop(0, true) < stop(2, true));
+  }
+});
+
+test("each kit survives restore and re-entry across all garages including legacy inventory", () => {
+  for (const id of cars.keys()) {
+    for (const [kit, price] of [4400, 3050, 4350].entries()) {
+      const { w, p, store, token } = fixture();
+      const paint = setup(3);
+      p.user.car = p.car.car = id;
+      p.car.m = p.user.garage[id] = paint;
+      delete p.user.inventory;
+      Object.assign(p.car, body(places[2]));
+      w.command(p, { kind: "kit", id: kit, value: id });
+      assert.equal(p.user.cash, 5200 - price);
+      assert.deepEqual(p.car.m.slice(6), builds[kit].values);
+      w.command(p, { kind: "kit", id: 3, value: id });
+      const next = new World(store);
+      const q = next.enter(token, "", 0, () => {});
+      assert.deepEqual(q.car.m, paint);
+      Object.assign(q.car, body(places[2]));
+      next.command(q, { kind: "kit", id: kit, value: id });
+      const saved = store.open(token, "", 0).profile;
+      assert.equal(saved.cash, 5200 - price);
+      assert.deepEqual(saved.garage[id], [
+        ...paint.slice(0, 6),
+        ...builds[kit].values,
+      ]);
+      assert(saved.inventory?.[id]);
+    }
+  }
+});
 test("two linked transfers clear in 24 ticks and recover on wet and dry tarmac", () => {
   for (const wet of [true, false])
     for (const id of cars.keys())

@@ -552,6 +552,15 @@ function detail(
   d = 0.54,
   h = 2,
 ) {
+  // Decorative footprints drive shadows and camera fading only.
+  if (type === "bench") [w, d, h] = [2.42, 0.92, 1.23];
+  if (type === "planter") [w, d, h] = [2.4, 0.87, 1.16];
+  if (type === "crate") [w, d, h] = [2.24, 1.05, 2.31];
+  if (type === "bollard") [w, d, h] = [0.42, 0.42, 1.16];
+  if (type === "bicycle") [w, d, h] = [2.12, 0.49, 1.24];
+  if (type === "streetfood") [w, d, h] = [2.35, 1.22, 3.23];
+  if (type === "banner") [w, d, h] = [1.4, 0.42, 4.92];
+  if (type === "parasol") [w, d, h] = [3.2, 3.2, 3.56];
   details.add({ type, x, y, n, w, d, h }, x, y, w, d);
 }
 // Collision belongs to the two piers; the arch itself is drive-through.
@@ -564,19 +573,19 @@ for (let { x } of places.slice(0, 3)) {
   detail("streetfood", x + 17.25, -5.6);
   detail("bicycle", x - 18.7, -5.95);
   detail("crate", x - 16.45, -6.1);
-  detail("banner", x - 21, -5.46, 3);
+  detail("banner", x - 20.4, -4.45, 3);
   for (const dx of [-20, -17.5, -13.6, 10.35, 12.1])
     detail("bollard", x + dx, 4.7);
   for (const dx of [-21.8, 10.1]) obj("pole", x + dx, -4.65, 0.34, 0.34, 7.4);
 }
 for (let side of [-1, 1]) {
-  detail("lanterns", -402 + 17 * side, -416, 0, 17, 0.1, 4.2);
-  detail("banner", -402 + 9.8 * side, -416.6, side === 1 ? 1 : 0);
+  detail("lanterns", -402 + 17.9 * side, -416, 0, 14, 0.5, 4.7);
+  detail("banner", -402 + 9.8 * side, -415.5, side === 1 ? 1 : 0);
   detail("bicycle", -402 + 23 * side, -415.8);
   detail("parasol", -402 + 15 * side, -398);
-  detail("streetfood", -402 + 20 * side, -416);
+  detail("streetfood", -402 + 20 * side, -415);
   detail("planter", 170 + 11 * side, -629, side);
-  detail("bench", 170 + 15 * side, -610);
+  detail("bench", 170 + 15 * side, -610, 1);
   detail("crate", 808 + 22 * side, -415);
   if (side < 0) detail("crate", 808 + 12 * side, -415);
   for (let i = 0; i < 4; i++)

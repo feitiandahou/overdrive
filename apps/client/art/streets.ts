@@ -1,263 +1,203 @@
-import { rng, type Obj } from "../../../packages/map-data";
-import { ink, canvas, bounded, type Pen } from "./base";
-import { pool, type Sky } from "./lighting";
-const props = new Map<string, HTMLCanvasElement>();
-const navy = "#101935",
-  light = "#fee5b5",
-  aqua = "#80f2da";
-export const furniture = new Set([
-  "planter",
-  "bicycle",
-  "bench",
-  "pole",
-  "lanterns",
-  "banner",
-  "bollard",
-  "ramp",
-  "streetfood",
-  "crate",
-  "parasol",
-  "boat",
-  "buoy",
-]);
-function build(type: string, n: number) {
-  const g = canvas(148, 116),
-    { box: b, line: l, label: t } = ink(g),
-    rand = rng(n * 717 + 818);
-  g.translate(74, 112);
-  if (type === "boat") {
-    const paint = ["#ce5941", "#367daa", "#c88c4a", "#3f9385", "#dc5a4d"][n];
-    // A small moored fishing launch, with a cabin, nets, tyres and marker lamp.
-    for (let i = 0; i < 13; i++) {
-      b(-48 + i, -14 + i, 96 - i * 2, 1, navy);
-      if (i < 10)
-        b(
-          -47 + i,
-          -13 + i,
-          92 - i * 2,
-          1,
-          i < 3 ? light : i < 7 ? paint : "#213651",
-        );
-    }
-    b(-43, -17, 80, 4, navy);
-    b(-40, -17, 76, 2, "#b5bfd2");
-    for (let x of [-38, -32, -26, 18, 25]) {
-      b(x, -23, 5, 6, "#a16b3f");
-      b(x, -23, 5, 1, light);
-    }
-    b(-18, -35, 31, 18, navy);
-    b(-17, -33, 29, 16, "#c2ddd8");
-    for (let x = -16; x < 10; x += 7) {
-      b(x, -31, 6, 8, "#142f51");
-      b(x + 1, -30, 4, 3, "#ffca71");
-      b(x, -31, 6, 1, "#75adad");
-    }
-    b(-20, -37, 36, 4, paint);
-    b(-20, -37, 36, 1, light);
-    b(-6, -54, 2, 18, navy);
-    b(-11, -47, 14, 1, light);
-    b(-7, -55, 4, 2, "#ff7262");
-    l(-5, -49, 35, -18, "#536785", 1);
-    for (let x of [-26, -9, 16]) {
-      b(x, -14, 7, 8, navy);
-      b(x + 2, -12, 3, 3, "#728199");
-    }
-  } else if (type === "buoy") {
-    b(-8, -4, 16, 4, navy);
-    b(-5, -8, 10, 5, "#bf5742");
-    b(-2, -18, 4, 12, "#fae7be");
-    b(-2, -12, 4, 4, "#ea6043");
-    b(-4, -21, 8, 4, navy);
-    b(-2, -21, 4, 3, "#ff795a");
-  } else if (type === "planter") {
-    b(-16, -10, 32, 10, navy);
-    b(-15, -9, 30, 8, "#b07862");
-    b(-16, -11, 32, 3, "#e8ad75");
-    for (let i = 0; i < 40; i++) {
-      const x = rand() * 31 - 16,
-        y = rand() * 7 - 16;
-      b(x, y, 3, 4, ["#1e5548", "#31966d", "#68bb7d"][i % 3]);
-      if (i % 4 === 0)
-        b(x, y - 2, 3, 2, ["#ffa2af", "#fff7bc", "#ff6e66"][i % 3]);
-    }
-  } else if (type === "bench") {
-    for (let x of [-12, 10]) b(x, -13, 3, 14, navy);
-    for (let j = 0; j < 4; j++) {
-      b(-16, -16 + j * 3, 32, 3, "#623d37");
-      b(-16, -16 + j * 3, 32, 1, "#e3a470");
-    }
-    b(-16, -7, 32, 3, "#a86543");
-    b(-15, -7, 29, 1, "#ffbf75");
-  } else if (type === "bicycle") {
-    for (let x of [-8, 8]) {
-      g.beginPath();
-      g.arc(x, -5, 5, 0, 7);
-      g.strokeStyle = navy;
-      g.lineWidth = 2;
-      g.stroke();
-      b(x - 1, -6, 2, 2, "#eec579");
-    }
-    l(-8, -5, -3, -12, aqua, 2);
-    l(-8, -5, 1, -5, aqua, 2);
-    l(0, -5, 6, -12, aqua, 2);
-    l(-4, -12, 6, -12, aqua, 1);
-    l(-4, -14, 0, -5, aqua, 2);
-    l(8, -5, 5, -16, "#ceeff0", 1);
-    b(-6, -15, 5, 2, navy);
-    b(3, -17, 5, 2, navy);
-  } else if (type === "pole") {
-    b(-3, -111, 6, 111, navy);
-    b(-2, -110, 3, 105, "#686276");
-    b(-2, -110, 1, 104, "#c3a99c");
-    for (let y of [-101, -91]) {
-      b(-11, y, 22, 3, navy);
-      for (let x of [-10, -5, 4, 9]) {
-        b(x, y - 4, 2, 5, navy);
-        b(x - 1, y - 3, 4, 1, "#c0d5c8");
-      }
-    }
-    b(2, -58, 9, 17, navy);
-    b(3, -57, 7, 13, "#7a8097");
-    b(4, -55, 2, 11, "#a8b0c0");
-    for (let i = 0; i < 3; i++) b(-3, -11 - 4 * i, 6, 2, "#edd284");
-  } else if (type === "banner") {
-    b(-1, -48, 2, 49, navy);
-    b(-7, -49, 15, 2, light);
-    b(-8, -46, 16, 41, navy);
-    b(-7, -45, 14, 39, n % 2 ? "#287e86" : "#ce4645");
-    for (let i = 0; i < 3; i++)
-      t(
-        ["关东煮", "海鲜饭", "拉面屋", "冰汽水"][n % 4][i],
-        0,
-        -39 + i * 13,
-        light,
-      );
-  } else if (type === "ramp") {
-    b(-58, -35, 116, 36, navy);
-    for (let i = 0; i < 6; i++) {
-      b(-51 + i * 4, -32 + i * 2, 102 - i * 8, 3, "#455675");
-      b(-48 + i * 4, -31 + i * 2, 95 - i * 8, 1, "#657596");
-    }
-    b(-49, -18, 98, 18, "#0a1021");
-    b(-50, -38, 100, 4, "#48cec8");
-    for (let x of [-50, 43]) {
-      b(x, -30, 7, 30, "#b6976e");
-      for (let i = 0; i < 4; i++) b(x, -6 - i * 7, 7, 4, navy);
-    }
-    b(-23, -45, 46, 16, navy);
-    t("P  B1", 0, -37, aqua);
-    for (let x of [-26, 19]) b(x, -11, 8, 2, light);
-  } else if (type === "streetfood") {
-    b(-13, -13, 26, 13, navy);
-    b(-12, -12, 24, 9, "#b85d48");
-    for (let x of [-11, 10]) b(x, -34, 2, 32, "#653c3b");
-    b(-16, -35, 32, 6, "#d75052");
-    b(-16, -36, 32, 2, "#ffc484");
-    for (let x = -15; x < 15; x += 6) b(x, -34, 3, 6, light);
-    b(-13, -17, 26, 4, "#feeabe");
-    b(-8, -25, 10, 8, "#62687c");
-    b(-7, -26, 8, 3, light);
-    b(6, -27, 7, 9, "#ff6248");
-    b(7, -25, 5, 6, "#ffcb72");
-  } else if (type === "crate") {
-    for (let j = 0; j < 3; j++) {
-      let x = j === 0 ? -15 : j === 1 ? 0 : -7,
-        y = j === 2 ? -23 : -12;
-      b(x, y, 15, 12, navy);
-      b(x + 1, y + 1, 13, 10, "#a26746");
-      b(x + 1, y + 1, 13, 2, "#e7b974");
-      l(x + 1, y + 10, x + 12, y + 3, "#e8aa68", 2);
-      b(x + 4, y + 3, 4, 3, "#fff0ae");
-    }
-  } else if (type === "bollard") {
-    b(-3, -4, 7, 5, navy);
-    b(-2, -12, 5, 10, "#e48b39");
-    b(-2, -10, 5, 3, light);
-    b(-2, -13, 5, 2, "#ffc364");
-  } else if (type === "parasol") {
-    b(-2, -28, 4, 28, navy);
-    b(-11, -9, 22, 5, "#d89060");
-    for (let i = 0; i < 12; i++) {
-      g.beginPath();
-      g.moveTo(0, -38);
-      for (let j of [i, i + 1])
-        g.lineTo(21 * Math.cos(j * 0.5236), -32 + 15 * Math.sin(j * 0.5236));
-      g.closePath();
-      g.fillStyle = i % 2 ? "#fff0bf" : "#eb6863";
-      g.fill();
-    }
-    b(-2, -40, 4, 4, navy);
+import type { Obj } from "../../../packages/map-data";
+import { lift, squash, type Pen } from "./base";
+import { pool } from "./lighting";
+import { lettering } from "./lettering";
+import { density, Stack, drawStack } from "./solid";
+
+const navy = 0x18223d,
+  steel = 0x647595,
+  cream = 0xffe9c2,
+  red = 0xf45741,
+  mint = 0x6af0d1;
+
+export function rail(m: Stack) {
+  m.box(-26, -1, 0, 3, 3, 14, navy);
+  m.box(-27, -2, 0, 5, 5, 2, steel);
+  m.box(-26, -1, 14, 3, 3, 1, 0xffc165);
+  for (const z of [5, 12]) {
+    m.box(-26, -1, z, 53, 2, 2, navy);
+    m.box(-26, -1, z + 2, 53, 2, 1, z === 12 ? 0x9cb8b5 : 0x405265);
   }
-  return g.canvas;
 }
-export function drawStreet(c: Pen, o: Obj, a: number, sky: Sky, t: number) {
-  if (o.type === "lanterns") {
-    for (let j = 0; j <= 75; j++) {
-      let u = j / 75,
-        x = (u - 0.5) * o.w * Math.cos(a),
-        y =
-          (u - 0.5) * o.w * Math.sin(a) * 0.81 -
-          3.8 +
-          Math.sin(u * Math.PI) * 0.83;
-      c.fillStyle = "#1d2133";
-      c.fillRect(x, y, 0.24, 0.1);
-      if (j % 7 === 3) {
-        c.fillRect(x - 0.15, y, 0.3, 0.19);
-        c.fillStyle = j % 2 ? "#ffbc57" : "#f54141";
-        c.fillRect(x - 0.22, y + 0.15, 0.46, 0.58);
-        c.fillStyle = "#ffdf88";
-        c.fillRect(x - 0.13, y + 0.24, 0.23, 0.35);
-        pool(c, x, y + 0.41, 0.95, "#ff7d42", sky.night * 0.58, 1);
+
+export function buoy(m: Stack) {
+  for (let z = 0; z < 7; z++)
+    m.ring(z, z < 2 ? 8 : 7 - z * 0.34, z < 2 ? navy : red);
+  for (let z = 7; z < 21; z++) m.ring(z, 2.5, z > 11 && z < 16 ? red : cream);
+  m.ring(21, 4, navy);
+  m.box(-1, -1, 22, 3, 3, 3, 0xff764b);
+  m.rod(-4, 0, 21, -4, 0, 26, steel);
+  m.rod(-4, 0, 26, 3, 0, 26, steel);
+  m.rod(3, 0, 26, 3, 0, 21, steel);
+}
+
+const paints = [0xd84d3f, 0x3783a2, 0xe0963e, 0x3b9c89, 0xc84658];
+export function boat(m: Stack, n: number) {
+  const paint = paints[n];
+  // Flared hull, cut transom and raised, tapered bow.
+  for (let x = -51; x <= 53; x++) {
+    const tip = Math.max(0, (x - 24) / 30);
+    const beam = 18 - 15 * tip * tip - Math.max(0, -x - 42) * 0.27;
+    const edge = 14 + Math.round(tip * tip * 5);
+    for (let z = 0; z <= edge; z++) {
+      const width = Math.max(
+        1,
+        Math.round(beam * (0.77 + 0.23 * Math.min(1, z / 11))),
+      );
+      const color = z < 4 ? navy : z < 9 ? paint : z < 12 ? cream : navy;
+      for (const side of [-1, 1])
+        m.dot(x, width * side, z, color, side < 0 ? -8 : -28);
+      if (z === 12 || z === edge) {
+        for (let y = -width; y <= width; y++) {
+          const rim = Math.abs(y) > width - 2;
+          if (rim || z === 12)
+            m.dot(x, y, z, rim ? cream : y % 5 === 0 ? 0x996a51 : 0xce9363);
+        }
       }
     }
-    return;
   }
-  let key = o.type + o.n,
-    img = props.get(key);
-  if (!img) img = bounded(props, key, build(o.type, o.n));
-  if (o.type === "boat" || o.type === "buoy") {
-    const big = o.type === "boat",
-      width = big ? 7.1 : 1.12;
-    c.save();
-    c.translate(0, Math.sin(t * 1.7 + o.x) * 0.088);
-    const flick = 0.6 + 0.4 * Math.sin(t * 3 + o.x);
-    for (let i = 0; i < 18; i++) {
-      const k = Math.sin(t * 2 + i * 35 + o.n);
-      c.fillStyle = i % 2 ? "#bae1ec5a" : "#39608da3";
-      c.fillRect(k * width * 0.58, 0.12 + (i % 5) * 0.095, width * 0.23, 0.079);
-      c.fillStyle = big ? "#f5b9516b" : "#ff645587";
-      c.fillRect(
-        k * 0.48 - 0.27,
-        i * 0.215,
-        0.16 + (0.4 * flick + (i % 4) * 0.12),
-        0.087,
-      );
+  m.box(-51, -15, 1, 2, 31, 13, navy);
+  m.box(-52, -15, 11, 3, 31, 3, cream);
+  // Wheelhouse, glazed windows, hatch and rub rails on both sides.
+  m.box(-14, -11, 12, 31, 23, 20, 0xc4d5cb);
+  for (const s of [-1, 1]) {
+    for (let x = -12; x < 14; x += 7) {
+      m.box(x, s * 12, 20, 6, 1, 10, navy);
+      m.box(x + 1, s * 12, 22, 4, 1, 7, 0xffbd64);
+      m.box(x + 1, s * 12, 27, 4, 1, 2, 0x7dbab5);
     }
-    pool(
-      c,
-      big ? -0.4 : 0,
-      big ? -4.44 : -1.67,
-      1.45,
-      "#ff453c",
-      sky.night * flick,
+    for (const x of [-35, -9, 15]) {
+      const y = 19 * s;
+      m.rod(x, y, 15, x, y, 7, steel);
+      for (let k = 0; k < 32; k++) {
+        const a = (k * Math.PI) / 16;
+        m.dot(x + 4 * Math.cos(a), y, 9 + 4 * Math.sin(a), navy);
+        m.dot(x + 3 * Math.cos(a), y, 9 + 3 * Math.sin(a), navy);
+      }
+    }
+    for (let j = 0; j < 3; j++)
+      m.box(s * 16 + 1, -9 + j * 7, 21, 1, 5, 9, navy);
+    for (let k = 0; k < 4; k++)
+      m.rod(24 + k * 7, 16 * s, 13, 24 + k * 7, 16 * s, 18, steel);
+    m.rod(24, 16 * s, 18, 45, 16 * s, 18, cream);
+    m.rod(45, 16 * s, 18, 53, 0, 20, cream);
+  }
+  m.box(-16, -13, 32, 35, 27, 3, navy);
+  m.box(-16, -13, 35, 35, 27, 2, paint);
+  m.box(6, -6, 37, 9, 13, 2, cream);
+  for (const y of [-9, 1]) {
+    m.box(-44, y, 12, 14, 9, 7, 0x81523f);
+    m.box(-44, y, 19, 14, 9, 1, 0xe1a359);
+    for (let d = 1; d <= 11; d += 5) m.box(-44 + d, y, 20, 1, 9, 1, 0x663931);
+  }
+  m.rod(-4, 0, 55, 42, 0, 15, steel);
+  m.box(-5, -1, 36, 3, 3, 24, navy);
+  m.box(-5, -8, 52, 2, 17, 1, cream);
+  m.box(-6, -2, 60, 5, 5, 3, red);
+  m.rod(-4, 0, 57, -16, 0, 55, red, 4);
+  m.ring(14, 6, navy, 0, 32);
+  m.ring(15, 5, cream, 3, 32);
+}
+
+// The reflection is on the water plane. Only the solid and its two lights bob.
+export function afloat(
+  c: Pen,
+  o: Obj,
+  view: HTMLCanvasElement,
+  a: number,
+  night: number,
+  t: number,
+) {
+  const big = o.type === "boat",
+    C = Math.cos(a),
+    S = Math.sin(a);
+  const flick = 0.6 + 0.4 * Math.sin(t * 3 + o.x);
+  const x = big ? (-4 * C) / density : 0,
+    y = big ? (-4 * S * squash) / density : 0;
+  c.save();
+  c.fillStyle = "#09233c8c";
+  c.beginPath();
+  c.ellipse(0, 0.12, big ? 4.2 : 0.7, big ? 1.35 : 0.44, a, 0, 2 * Math.PI);
+  c.fill();
+  for (let i = 0; i < 22; i++) {
+    const k = Math.sin(t * 2 + i * 35 + o.n);
+    const u = big ? k * 4.1 : k * 0.64,
+      v = (i % 2 ? 1 : -1) * (big ? 1.38 : 0.52);
+    c.fillStyle = i % 2 ? "#bae1ec66" : "#82bfd470";
+    c.fillRect(
+      u * C - v * S,
+      (u * S + v * C) * squash,
+      0.19 + Math.abs(k) * 0.43,
+      0.075,
     );
-    if (big) pool(c, -0.4, -2.16, 2.8, "#f9a558", 0.49 * sky.night);
-    c.drawImage(img, -74 / 12, -112 / 12, 148 / 12, 116 / 12);
-    c.restore();
-    return;
+    c.fillStyle = big ? "#ffba6169" : "#ff64558a";
+    c.fillRect(
+      x + k * 0.38 - 0.28,
+      y + i * 0.19,
+      0.16 + 0.4 * flick + (i % 4) * 0.12,
+      0.087,
+    );
   }
-  c.drawImage(img, -74 / 12, -112 / 12, 148 / 12, 116 / 12);
-  if (o.type === "streetfood") {
-    for (let i = 0; i < 5; i++) {
-      let phase = (t * 0.65 + i * 0.2) % 1;
-      c.fillStyle = "rgba(255,228,195," + (0.57 - phase * 0.54) + ")";
-      c.fillRect(
-        -0.32 + 0.24 * Math.sin(phase * 7 + t),
-        -2.3 - 1.78 * phase,
-        0.12 + phase * 0.12,
-        0.18,
-      );
-    }
-    pool(c, 0.75, -1.8, 1.56, "#fe9247", 0.49);
+  c.translate(0, Math.sin(t * 1.7 + o.x) * 0.088);
+  drawStack(c, view);
+  pool(
+    c,
+    x,
+    y - ((big ? 61 : 23) * lift) / density,
+    1.4,
+    "#ff453c",
+    night * flick,
+  );
+  if (big) pool(c, 0, (-25 * lift) / density, 2.3, "#f9a558", 0.34 * night);
+  c.restore();
+}
+
+export function ramp(m: Stack) {
+  // Recessed shutter faces north. A service bay and parking sign face the road.
+  m.box(-64, -6, 0, 129, 37, 43, 0x414f68);
+  m.box(-60, -7, 0, 75, 1, 35, 0x10172e);
+  for (let j = 0; j < 8; j++) m.box(-58, -8, 3 + j * 4, 71, 1, 2, 0x344665);
+  m.box(-63, -31, 0, 128, 25, 1, navy);
+  for (const x of [-63, 14, 58]) {
+    m.box(x, -31, 0, 6, 26, 42, steel);
+    for (let z = 1; z < 34; z += 8) m.box(x, -32, z, 6, 1, 4, 0xffbd4e);
   }
+  m.box(20, -30, 1, 38, 24, 36, 0x253752);
+  for (const z of [8, 14, 20, 26]) m.box(23, -31, z, 31, 1, 3, steel);
+  m.box(-65, -32, 37, 131, 64, 7, navy);
+  m.box(-65, -32, 44, 131, 64, 2, 0x8394a4);
+  m.box(-61, -29, 46, 123, 58, 1, 0x4e6079);
+  for (let x = -56; x <= 56; x += 14) m.box(x, -25, 47, 1, 51, 1, 0x687b93);
+  // Roof extractors over the enclosed plant room.
+  for (const x of [22, 44]) {
+    m.box(x - 9, -8, 47, 19, 24, 4, navy);
+    m.box(x - 8, -7, 51, 17, 22, 2, steel);
+    for (let y = -4; y <= 12; y += 3) m.box(x - 6, y, 53, 13, 1, 1, navy);
+  }
+  for (const y of [-33, 32]) {
+    m.box(-62, y, 38, 125, 1, 3, mint);
+    m.box(-59, y - 1, 36, 48, 3, 21, navy);
+  }
+  for (const x of [-49, 5]) m.box(x, -32, 33, 8, 2, 3, cream);
+  for (const x of [-44, -5, 34]) {
+    m.box(x, 31, 7, 25, 1, 21, navy);
+    for (let z = 9; z < 28; z += 4) m.box(x, 32, z, 25, 1, 1, steel);
+  }
+}
+export function parkingLabel(c: Pen, a: number) {
+  const C = Math.cos(a),
+    S = Math.sin(a),
+    side = Math.sign(C);
+  c.save();
+  c.scale(1 / density, 1 / density);
+  c.transform(
+    Math.abs(C),
+    side * S * squash,
+    0,
+    1,
+    -35 * C - 34 * side * S,
+    (-35 * S + 34 * Math.abs(C)) * squash - 46 * lift,
+  );
+  lettering(c, "P  B1", 0, 0, 44, 17, "#80f2da");
+  c.restore();
 }

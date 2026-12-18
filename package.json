@@ -30,6 +30,7 @@
     "convoy": "tsx tests/convoy.mjs",
     "drift": "node tests/drift.mjs",
     "render": "node tests/render.mjs",
+    "pixels": "node tests/pixels.mjs",
     "heat": "tsx tests/heat.mjs",
     "crowd": "tsx tests/crowd.mjs"
   },

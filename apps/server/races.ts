@@ -1,4 +1,4 @@
-import { places, dist } from "../../packages/map-data";
+import { places, dist, street, type XY } from "../../packages/map-data";
 import { body } from "../../packages/physics";
 import type { Driver } from "./driver";
 type Race = {
@@ -12,23 +12,37 @@ type Race = {
   rank: number;
   total: number;
 };
+// Squared metres. Allow for subtracting kilometre-scale city coordinates
+// at the boundary (about 5e-12 m radially at the 10 m finish radius).
+const boundaryError = 1e-10;
+const timeLimit = 60 * 300;
 // Order finishers by the first intersection with the finish disk within a tick.
-export function arrival(
-  x: number,
-  y: number,
-  to: { x: number; y: number },
-  end: { x: number; y: number },
-) {
+export function arrival(x: number, y: number, to: XY, end: XY) {
   const dx = to.x - x,
     dy = to.y - y;
-  if ((to.x - end.x) ** 2 + (to.y - end.y) ** 2 > 100) return;
   x -= end.x;
   y -= end.y;
   const c = x * x + y * y - 100;
-  if (c <= 0) return 0;
+  if (c <= boundaryError) return 0;
   const a = dx * dx + dy * dy,
     b = x * dx + y * dy;
-  return Math.min(1, c / (-b + Math.sqrt(Math.max(0, b * b - a * c))));
+  if (b >= 0) return; // Stationary or moving away.
+  // Test the closest point on the segment, not the infinite line.
+  const u = Math.min(1, -b / a);
+  const gap = (x + u * dx) ** 2 + (y + u * dy) ** 2 - 100;
+  if (gap > boundaryError) return;
+  if (Math.abs(gap) <= boundaryError) return u;
+  const discriminant = 100 * a - (x * dy - y * dx) ** 2;
+  const f = c / (-b + Math.sqrt(Math.max(0, discriminant)));
+  if (Number.isFinite(f)) return Math.min(1, f);
+}
+export type RaceStep = { p: Driver; x: number; y: number };
+export function gridSlot(start: XY, dir: number, i: number) {
+  return {
+    x: start.x - Math.floor(i / 2) * 5.5 * dir,
+    y: start.y + (i % 2 ? 2 : -2),
+    a: dir === 1 ? 0 : Math.PI,
+  };
 }
 const starts = [3, 4, 5, 6, 7];
 const pools: Record<number, number[]> = {
@@ -85,7 +99,7 @@ export class Races {
       .filter((r) => r.drivers[0]?.race?.phase === "集合")
       .map((r) => r.start);
   }
-  leave(p: Driver) {
+  leave(p: Driver, t: number) {
     const r = this.active.get(p.raceId);
     if (r) {
       r.drivers = r.drivers.filter((v) => v !== p);
@@ -94,7 +108,9 @@ export class Races {
     p.race = undefined;
     p.raceId = 0;
     p.trace = [];
-    p.resetAt = Math.max(p.resetAt, p.inputAt + 480);
+    p.resetAt = Math.max(p.resetAt, t + 480);
+    const { x, y, a } = p.car;
+    if (street(p.car)) p.safe = { x, y, a };
   }
   add(r: Race, p: Driver) {
     p.invite = undefined;
@@ -143,7 +159,7 @@ export class Races {
       return;
     }
     if (kind === "leave" && p.race) {
-      this.leave(p);
+      this.leave(p, t);
       p.notify("已退出本场赛事");
       return;
     }
@@ -201,7 +217,7 @@ export class Races {
       if (t < r.grid)
         for (let p of [...r.drivers])
           if (dist(start, p.car) > 22 || p.law) {
-            this.leave(p);
+            this.leave(p, t);
             p.notify("已离开发车区");
           }
       if (t === r.grid || t === r.grid + 1) {
@@ -210,16 +226,8 @@ export class Races {
         r.total = r.drivers.length;
         r.drivers.forEach((p, i) => {
           if (p.race!.phase !== "集合") return;
-          Object.assign(
-            p.car,
-            body(
-              {
-                x: start.x - Math.floor(i / 2) * 5.5 * dir,
-                y: start.y + (i % 2 ? 2 : -2),
-              },
-              dir === 1 ? 0 : Math.PI,
-            ),
-          );
+          p.safe = gridSlot(start, dir, i);
+          Object.assign(p.car, body(p.safe, p.safe.a));
           p.trace = [];
           p.meters = 0;
           p.peak = 0;
@@ -243,8 +251,8 @@ export class Races {
         (a, b) => dist(a.car, end) - dist(b.car, end),
       );
       for (let p of [...r.drivers]) {
-        if (t > r.go + 60 * 300) {
-          this.leave(p);
+        if (t > r.go + timeLimit) {
+          this.leave(p, t);
           p.notify("赛事超时");
           continue;
         }
@@ -262,12 +270,37 @@ export class Races {
       }
     }
   }
-  finish(p: Driver, t: number) {
-    const r = this.active.get(p.raceId);
-    if (!r || t < r.go || dist(p.car, places[r.end]) > 10) return;
-    const time = t - r.go,
+  finish(t: number, steps: RaceStep[]) {
+    const hits: { p: Driver; r: Race; f: number; slot: number }[] = [];
+    for (const { p, x, y } of steps) {
+      const r = this.active.get(p.raceId);
+      if (!r || t < r.go || p.race?.phase !== "竞速") continue;
+      const segment = Math.hypot(p.car.x - x, p.car.y - y);
+      const f = arrival(x, y, p.car, places[r.end]);
+      if (f === undefined) {
+        p.meters += segment;
+        continue;
+      }
+      const time = t - r.go + f;
+      const minimum = dist(places[r.start], places[r.end]) - 25;
+      if (
+        p.meters + segment * f >= minimum &&
+        time / 60 >= minimum / 94 &&
+        time <= timeLimit
+      ) {
+        p.meters += segment * f;
+        hits.push({ p, r, f, slot: r.drivers.indexOf(p) });
+      } else p.meters += segment;
+    }
+    // Compare fractions before adding the world tick. Capture grid order
+    // before any finisher is removed from the race.
+    hits.sort((a, b) => a.f - b.f || a.slot - b.slot);
+    for (const { p, r, f } of hits)
+      if (p.raceId === r.id) this.settle(p, r, t, f);
+  }
+  private settle(p: Driver, r: Race, t: number, f: number) {
+    const time = t - r.go + f,
       d = dist(places[r.start], places[r.end]);
-    if (p.meters < d - 25 || time / 60 < (d - 25) / 94) return;
     const u = p.user,
       key = r.start + "-" + r.end,
       old = u.best[key],
@@ -323,6 +356,6 @@ export class Races {
             : ""
           : "  同路线奖励冷却"),
     });
-    this.leave(p);
+    this.leave(p, t);
   }
 }

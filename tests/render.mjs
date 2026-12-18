@@ -34,10 +34,11 @@ try {
   );
   await page.goto(server.resolvedUrls.local[0] + "measure");
   const metrics = [];
-  const moving = process.env.MOVING === "1";
-  for (const n of moving ? [32] : [1, 8, 16, 32]) {
+  const turning = process.env.TURNING === "1";
+  const moving = !turning && process.env.MOVING === "1";
+  for (const n of turning ? [1] : moving ? [32] : [1, 8, 16, 32]) {
     const data = await page.evaluate(
-      async ({ n, moving }) => {
+      async ({ n, moving, turning }) => {
         const { Scene } = await import("/scene.ts");
         const { preload } = await import("/art/stack.ts");
         if (!window.pre) {
@@ -108,10 +109,18 @@ try {
             scene.x = fleet[0].x + 9;
             scene.y = 12;
           }
+          if (turning) {
+            // One orbit per four seconds through the trees, quay and fishing boat.
+            fleet[0].x = 274;
+            fleet[0].y = 12;
+            fleet[0].a = -Math.PI / 2 + (t * Math.PI) / 2;
+            scene.x = 274;
+            scene.y = 12;
+          }
           state.tick = Math.round(t * 60);
           scene.draw(state, fleet[0], {
             zoom: 0.89,
-            follow: false,
+            follow: turning,
             low: false,
           });
           if ("visiblePlayers" in scene && scene.visiblePlayers !== n)
@@ -123,9 +132,12 @@ try {
           start = 0;
         for (let i = 0; i < 22; i++) {
           await new Promise((r) => requestAnimationFrame(r));
-          draw(moving ? 0 : i * 0.015);
+          draw(moving || turning ? 0 : i * 0.015);
         }
-        while (!start || prev - start < (moving ? 11000 : 3300)) {
+        while (
+          !start ||
+          prev - start < (turning ? 8000 : moving ? 11000 : 3300)
+        ) {
           const now = await new Promise((r) => requestAnimationFrame(r));
           if (prev) frames.push(now - prev);
           else start = now;
@@ -145,7 +157,7 @@ try {
           long: frames.filter((dt) => dt > 34).length,
         };
       },
-      { n, moving },
+      { n, moving, turning },
     );
     metrics.push(data);
     console.log(data);
@@ -155,7 +167,8 @@ try {
       });
   }
   writeFileSync(
-    dir + (moving ? "/moving.json" : "/metrics.json"),
+    dir +
+      (turning ? "/turning.json" : moving ? "/moving.json" : "/metrics.json"),
     JSON.stringify(metrics, null, 2),
   );
 } finally {

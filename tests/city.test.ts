@@ -110,7 +110,7 @@ test("public starts cap at eight and switch to time trial without a second drive
     w.command(p, { kind: "join" });
   }
   assert(!players[8].race);
-  for (let p of players.slice(1)) w.races.leave(p);
+  for (let p of players.slice(1)) w.races.leave(p, w.tick);
   w.races.update(900, players);
   assert.equal(a.race?.phase, "发车");
   w.races.update(1080, players);
@@ -133,11 +133,12 @@ test("both directions can finish without waypoints, one payout per route window,
       Object.assign(p.car, body(places[r.end]));
       p.car.x += index ? -7 : 7;
       const cash = p.user.cash;
-      w.races.finish(p, 182);
+      const steps = [{ p, x: p.car.x, y: p.car.y }];
+      w.races.finish(182, steps);
       assert(p.race);
       p.meters = 245;
-      w.races.finish(p, 720 + index);
-      w.races.finish(p, 750);
+      w.races.finish(720 + index, steps);
+      w.races.finish(750, steps);
       assert(!p.race);
       if (i === 0) assert(p.user.cash > cash);
       else assert.equal(p.user.cash, cash);

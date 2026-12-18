@@ -112,6 +112,14 @@ try {
     1,
   );
   assert.equal(new Set(order.map((o) => o.match(/第 (\d) 名/)[1])).size, 8);
+  cars.forEach(({ u, notices }, i) => {
+    const place = Number(order[i].match(/第 (\d) 名/)[1]);
+    assert(place >= 1 && place <= 8);
+    assert.equal(notices.filter((n) => n.includes("km/h")).length, 1);
+    const prize = Math.round(240 + 221 * 0.53 + 360 / place + 120);
+    assert.equal(u.cash, 5200 + prize + 120 * u.found.length);
+    assert.equal(u.rep, Math.round(prize / 15) + 5 * u.found.length);
+  });
   assert.deepEqual(errors, []);
   console.log("CONVOY PASS");
 } finally {

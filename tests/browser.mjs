@@ -191,6 +191,14 @@ try {
   assert.equal(a.u.stats.races, 1);
   assert.equal(b.u.stats.races, 1);
   assert.equal(a.u.stats.wins + b.u.stats.wins, 1);
+  for (const { u, notes } of [a, b]) {
+    assert.equal(notes.filter((n) => n.includes("km/h")).length, 1);
+    assert.equal(
+      u.cash,
+      5200 + (u.stats.wins ? 837 : 657) + 120 * u.found.length,
+    );
+    assert.equal(u.rep, (u.stats.wins ? 56 : 44) + 5 * u.found.length);
+  }
   await b.photo("09-result");
   if (process.env.CHASE === "1") {
     if (!a.stages?.has("追逐")) {

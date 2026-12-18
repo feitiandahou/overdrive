@@ -1,3 +1,4 @@
+import { reviewStreet } from "./street-review.mjs";
 import { chromium } from "playwright-core";
 import { createServer } from "vite";
 import { mkdirSync } from "node:fs";
@@ -12,7 +13,8 @@ try {
   const page = await browser.newPage({
     viewport: { width: 1280, height: 720 },
   });
-  page.on("pageerror", console.log);
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error));
   // Vite serves an isolated preview page. No client networking or login.
   await page.route("**/art-review", (r) =>
     r.fulfill({
@@ -46,7 +48,17 @@ try {
       }
     }
     const scene = new Scene(canvas);
-    window.place = (x, y, hour, rain, follow = false, bearing = 0.28) => {
+    window.place = (
+      x,
+      y,
+      hour,
+      rain,
+      follow = false,
+      bearing = 0.28,
+      feature,
+      zoom = 1,
+      velocity = 0,
+    ) => {
       const p = {
         id: "sample",
         name: "",
@@ -59,18 +71,28 @@ try {
         steer: 0,
         tank: 1,
         slip: 0,
-        vx: 0,
+        vx: velocity,
         vy: 0,
         hit: 0,
       };
       scene.x = x;
       scene.y = y;
-      scene.a = follow ? -1.85 : -0.17;
-      scene.draw({ hour, rain, tick: 360, others: [] }, p, { zoom: 1, follow });
+      scene.a = follow ? -bearing - Math.PI / 2 : -0.17;
+      scene.scale = zoom / (1 + velocity * 0.012);
+      scene.x += velocity * (0.22 + 0.003 * velocity);
+      scene.draw({ hour, rain, tick: 360, others: [], feature }, p, {
+        zoom,
+        follow,
+      });
     };
   });
   await page.screenshot({ path: dir + "/cars.png" });
   for (let [name, ...args] of [
+    ["waterfront", 278, 16, 16.6, false, false, 0.28, undefined, 1.15],
+    ["launch", 282, 16, 20, false, true, -1.04, undefined, 1.1],
+    ["basement", 149, -617, 21, false, true, 1.98, undefined, 1.24],
+    ["avenue", 229, 7, 14, false, true, -1.13, undefined, 1.25],
+    ["at-speed", -14, 1, 21, true, false, 0, undefined, 1, 44],
     ["store", 0, 0, 22, true],
     ["night", -402, -408, 21, false],
     ["balcony", -420, -414, 17.4, false],
@@ -90,6 +112,16 @@ try {
     ["midday", 0, 2, 12, false],
     ["bridge", 350, -406, 18.2, false],
     ["city", 170, -620, 18, false],
+    [
+      "city-radio",
+      170,
+      -620,
+      18,
+      false,
+      false,
+      0.28,
+      { start: 3, end: 4, count: 5, bonus: 200, closes: 840 },
+    ],
     ["port", 808, -406, 22, true],
     ["tune", -104, 1, 15, false],
     ["dealer", 96, 0, 20, false],
@@ -112,6 +144,8 @@ try {
       throw Error("Blank scene " + name + JSON.stringify(sanity));
     await page.screenshot({ path: dir + "/" + name + ".png" });
   }
+  await reviewStreet(page, dir);
+  if (errors.length) throw errors[0];
 } finally {
   await browser.close();
   await vite.close();

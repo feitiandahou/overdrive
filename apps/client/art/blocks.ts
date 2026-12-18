@@ -1,3 +1,4 @@
+import { sign, printSigns, registerSigns } from "./lettering";
 import type { Sky } from "./lighting";
 import { canvas, ink, bounded, type Pen } from "./base";
 import { type Obj, rng } from "../../../packages/map-data";
@@ -10,6 +11,9 @@ const navy = "#121932",
   rim = "#76839a",
   teal = "#18dfc1",
   cream = "#fff2c9";
+const stores = ["星港 MART 24H", "星港车行  AUTO", "东岸  GARAGE"],
+  shortNames = ["星港 MART", "星港车行", "东岸改装"];
+registerSigns([...stores, ...shortNames], cream);
 export function texture(o: Obj, face: number, lit = false) {
   const { type, n } = o,
     roof = face === 0,
@@ -157,13 +161,8 @@ export function texture(o: Obj, face: number, lit = false) {
       b(0, top + 1, w, 4, ac);
       b(0, top + 6, w, 2, "#fa624c");
       b(0, top + 16, w, 4, ac);
-      b(w / 2 - 57, top, 114, 21, "#162342");
-      t(
-        ["星港  MART  24H", "星港车行  AUTO", "东岸  GARAGE"][n],
-        w / 2,
-        top + 11,
-        cream,
-      );
+      b(w / 2 - 57, top - 1, 114, 23, "#162342");
+      sign(c, stores[n], w / 2 + 6, top + 10, 98, 21, cream, shortNames[n]);
       for (let j = 0; j < 3; j++)
         b(w / 2 - 54 + 4 * j, top + 6, 3, 10, [ac, "#fc5955", cream][j]);
     }
@@ -245,6 +244,7 @@ export function building(
         c.restore();
       }
     }
+    printSigns(c, img);
     c.restore();
   }
   if (a > 0) plane(1, -W, D, 2 * W, 0, 0);

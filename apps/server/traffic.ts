@@ -1,5 +1,6 @@
 import {
   roads,
+  spawn,
   terrain,
   graph,
   key,
@@ -571,6 +572,7 @@ export class Traffic {
       p.notify((p.give > 120 ? "主动认罚" : "被捕") + "   −" + fine + " CR");
       onBusted();
       Object.assign(c, body());
+      p.safe = { ...spawn };
       p.save();
       this.clear(p, t);
     }

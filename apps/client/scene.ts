@@ -1,6 +1,7 @@
 import { type Actor, type State } from "../../packages/protocol";
 import {
   details,
+  green,
   terrain,
   dist,
   clamp,
@@ -13,7 +14,6 @@ import { speed, wrap } from "../../packages/physics";
 import { squash as Q, lift as Z, canvas, ink, type Pen } from "./art/base";
 import { building } from "./art/blocks";
 import { prepareRoad, ground } from "./art/ground";
-import { prop } from "./art/props";
 import {
   intersection,
   lengthOf,
@@ -41,7 +41,7 @@ import {
   glitter,
   beams,
 } from "./art/lighting";
-import { drawStreet, furniture } from "./art/streets";
+import { streetModel, lampHead, bulbHeight } from "./art/street-models";
 import { monument } from "./art/monuments";
 export class Scene {
   c: Pen;
@@ -111,6 +111,7 @@ export class Scene {
         Math.round(midX + f.x * z),
         Math.round(midY + f.y * z),
       );
+      return f;
     };
     const flat = () => c.transform(C, S * Q, -S, C * Q, 0, 0);
     const sky = daylight(s.hour, s.rain),
@@ -161,7 +162,7 @@ export class Scene {
     c.translate(-this.x, -this.y);
     ground(c, this, r, now);
     prepareRoad(this, p.vx, p.vy, r);
-    const lamps = objects.filter((o) => o.type === "lamp");
+    const lamps = objects.filter((o) => o.type === "lamp").map(lampHead);
     for (const o of objects)
       if (!["gate", "boat", "buoy", "lanterns", "parked"].includes(o.type))
         shadow(c, o, sky, structures.includes(o.type), opts.low);
@@ -172,7 +173,8 @@ export class Scene {
     for (let o of objects) {
       at(o);
       if (o.type === "lamp") {
-        glow(c, 1, 0, opts.low ? 4 : 8.4, "#ffb564", 0.51 * night);
+        at(lampHead(o));
+        glow(c, 0, 0, opts.low ? 4 : 8.4, "#ffb564", 0.51 * night);
         const span = o.x > 329 && o.x < 466;
         if (!opts.low && (s.rain || o.y > 19 || span))
           glitter(c, o, "#ffb667", night * 0.56, now, o.y > 19 || span);
@@ -181,7 +183,7 @@ export class Scene {
         glitter(
           c,
           o,
-          s.tick % 960 < 480 ? "#29e9b8" : "#ff4054",
+          green(s.tick, true) ? "#29e9b8" : "#ff4054",
           night * 0.26,
           now,
         );
@@ -265,12 +267,33 @@ export class Scene {
     list.sort((u, v) => (u.y - v.y) * C + (u.x - v.x) * S);
     const player = pos(p);
     for (let o of list) {
-      at(o);
-      const f = pos(o);
+      const f = at(o);
       if ("type" in o) {
         const block = structures.includes(o.type);
+        // Shadows, wet reflections and light sources need the wider search
+        // above. Avoid projecting small solids whose entire footprint, height
+        // and glow fall outside the canvas, especially during camera turns.
+        if (
+          !block &&
+          o.type !== "tower" &&
+          o.type !== "gate" &&
+          o.type !== "orbit" &&
+          o.type !== "pylon" &&
+          o.type !== "crane" &&
+          o.type !== "pole"
+        ) {
+          const margin = Math.max(5, (o.w + o.d) * 0.5 + 2);
+          if (
+            Math.abs(midX + f.x * z - w * 0.5) > w * 0.5 + z * margin ||
+            midY + f.y * z < -z * margin ||
+            midY + f.y * z > h + z * (margin + o.h * Z)
+          )
+            continue;
+        }
         const covers =
           block ||
+          o.type === "board" ||
+          o.type === "ramp" ||
           o.type === "gate" ||
           o.type === "crane" ||
           o.type === "orbit" ||
@@ -289,23 +312,36 @@ export class Scene {
               f.y - player.y < o.h * Z + o.d * 0.5 + 2.2;
         if (f.y > player.y && covers) c.globalAlpha = 0.25;
         if (block) building(c, o, a, Q, Z, sky, bounce.get(o));
-        else if (furniture.has(o.type)) drawStreet(c, o, a, sky, now);
-        else if (o.type !== "post" && !monument(c, o.type, a))
-          prop(c, o, a, s.tick, s.feature);
+        else if (
+          o.type !== "post" &&
+          !streetModel(c, o, a, s.tick, night, now, s.feature)
+        )
+          monument(c, o.type, a);
         c.globalAlpha = 1;
-        if (o.type === "lamp")
-          glow(c, 1.1, -4.58, 2.5, "#ffca83", night * 0.7, 1);
-        if (o.type === "board")
-          glow(c, 0, -5, 9, o.n ? "#39e4fa" : "#ff5c94", night * 0.33, 0.44);
-        if (o.type === "market") glow(c, 0, -1.37, 6, "#ff903e", 0.43, 0.44);
-        if (o.type === "signal")
+        if (o.type === "lamp") {
+          at(lampHead(o));
           glow(
             c,
             0,
-            -3.6,
-            1.3,
-            s.tick % 960 < 480 ? "#22dd9f" : "#ff4036",
-            night * 0.51,
+            -bulbHeight,
+            2.15,
+            "#ffca83",
+            night * (covers && f.y > player.y ? 0.08 : 0.31),
+            1,
+          );
+        }
+        if (o.type === "board")
+          glow(c, 0, -5, 9, o.n ? "#39e4fa" : "#ff5c94", night * 0.33, 0.44);
+        if (o.type === "market") glow(c, 0, -1.37, 6, "#ff903e", 0.26, 0.44);
+        if (o.type === "signal")
+          glow(
+            c,
+            (-5 * S * Math.sign(C)) / 13,
+            (-(green(s.tick, true) ? 43 : 57) * Z) / 13 +
+              (5 * Math.abs(C) * Q) / 13,
+            1.1,
+            green(s.tick, true) ? "#22dd9f" : "#ff4036",
+            night * 0.4,
           );
         if (o.type === "sign")
           glow(c, 0, -5.4, 2.3, "#aaffda", night * 0.22, 1);

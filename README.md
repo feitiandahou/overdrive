@@ -61,20 +61,21 @@ npm start
 | npm run patrol | 两段从不同位置起步的服务器模拟，无预设警情，检查一星逃脱与连续升到五星的包夹和被捕 |
 | npm run road-chase | 17441 端口，预置车辆起点，从零警情通过 Chrome 键盘实跑至逃脱或被捕，可耗时约两分钟。输出本轮实际峰值星级 |
 | npm run heat | 17437 端口，独立进程内预置高星临界分数，实测警车调度、HUD、制动、长按 G 和罚款 |
-| npm run compare -- 旧版截图目录 | 先运行 review，用浏览器将两版同名实拍排成三组对比图 |
+| npm run compare -- 截图目录 [左标题] [右标题] | 先运行 review，再将同机位截图排成三组。默认标题为参考图和当前构建 |
 | npm run jitter | 两份独立 Chrome 资料，给其中一份下行加入 15–81 ms 有序延迟，断开再登录并继续驾驶 |
 | npm run convoy | 八个测试连接从停车位自行行驶、报名、竞速、核对八个名次。启用 WATCH=1 会加一名 Chrome 旁观者，MIXED=1 使用三种初始车 |
 | npm run workshop | 17440 端口，将车预置在店门口，通过浏览器操作购买、还原、免费复装、换胎和重连 |
-| npm run slalom | 六款原厂车干湿路连续漂移，打印两次换向用时和出弯速度 |
+| npm run slalom | 六车四种配置的干湿定圆、制动、连续反打与出弯速度，见[逐车数据](docs/handling.md) |
 | npm run drift | 17431 端口，用浏览器键盘加速、手刹、反打，检查侧滑角衰减与冲击峰值 |
 | npm run radio | Chrome 实驾至南堤，验证电台限时赛、导航、报名与个人计时奖励 |
-| npm run audit:map | 车道、转弯和发车位净空检测，另用两分钟模拟检查 NPC 队列与间距 |
+| npm run audit:map | 车道、转弯、发车位和出生位的车身包络检测，另用两分钟模拟检查 NPC 队列与间距 |
 | npm run lap | 飞燕在干燥、无交通的外圈做固定步长驾驶测试 |
 | npm run assets | Python 重建全部切片、校验并导出预览和 Viewer |
+| npm run pixels -- 参考目录 | 17527 端口，依次在参考目录和当前项目加载客户端。比较八个场景的 16 帧原始画面。参考目录需有 apps/client（含 public）和 packages，差异图写到 test-results/pixels |
 | npm run review | 浏览器逐车八角度和分区截图，使用独立的美术检查页面 |
 | npm run format | 格式化开发源码 |
 
-PowerShell 中单独执行 `$env:LINK='1'` 后跑 `npm run drift`，可验证连续左右切换。设置 `$env:MOVING='1'` 后跑 `npm run render`，可验证 32 辆车经过灯塔与桥面时的绘制开销。恢复默认模式时将对应变量设为 `$null`。
+PowerShell 中单独执行 `$env:LINK='1'` 后跑 `npm run drift`，可验证连续左右切换。设置 `$env:MOVING='1'` 后跑 `npm run render`，可验证 32 辆车经过灯塔与桥面时的绘制开销。设置 `$env:TURNING='1'` 后跑 `npm run render` 可测滨海连续转向，优先于 MOVING。恢复默认模式时将对应变量设为 `$null`。
 
 浏览器测试需要本机 Chrome，或将 BROWSER 设为 msedge。smoke、drive、load 启动独立进程，分别使用 17423、17425、17424 端口和 test-results 下的临时数据库。先运行 build，修改代码后重新构建。自动驾驶会受到调度、帧率和交通影响，失败时结合坐标、截图和日志定位。jitter、radio、convoy 分别使用 17426、17427、17428。美术检查用 17522。为减少帧率测量干扰，请逐项运行。PowerShell 下用 `$env:CHASE='1'` 后运行 `npm run smoke` 可延长驾驶直到搜索和追逐结算。测试连接均仅存在于独立的临时城市，正式服务不加入任何假玩家。切片工具需要 Python 3、Pillow、NumPy，运行游戏无需 Python。
 

@@ -1,3 +1,4 @@
+import { sign, registerSigns } from "./lettering";
 import { rng, type Obj } from "../../../packages/map-data";
 import { ink, type Pen } from "./base";
 
@@ -44,6 +45,17 @@ const letters = [
   "WASH",
   "STARPORT",
 ];
+const offices = ["海湾证券", "星港百货", "远洋银行", "星河中心"];
+registerSigns(
+  [
+    ...signs,
+    ...letters,
+    ...offices,
+    ...signs.flatMap((s) => [...s.slice(-2)]),
+    "星港物流",
+  ],
+  ivory,
+);
 const glass = ["#4d7a8c", "#678caa", "#455575", "#7489a1"];
 const warm = ["#ffba70", "#ffe5a2", "#ffa473", "#fcd687", "#ffd6a1"];
 export function frontage(c: Pen, o: Obj, face: number, lit: boolean) {
@@ -73,7 +85,7 @@ export function frontage(c: Pen, o: Obj, face: number, lit: boolean) {
   };
   if (o.type === "office") {
     const accent = ["#83c3d6", "#779eaf", "#c28dae", "#52d4c5"][n % 4];
-    const corporate = ["海湾证券", "星港百货", "远洋银行", "星河中心"][n % 4];
+    const corporate = offices[n % 4];
     const size = n % 2 ? 15 : 21;
     b(0, 0, w, h, inkBlue);
     for (let y = 3; y < h - 42; y += 29) {
@@ -114,7 +126,7 @@ export function frontage(c: Pen, o: Obj, face: number, lit: boolean) {
       b(0, h - 56, w, 21, "#263752");
       b(0, h - 55, w, 2, accent);
       b(0, h - 37, w, 2, ivory);
-      t(corporate, w * 0.5, h - 45, ivory);
+      sign(c, corporate, w * 0.5, h - 45, w - 12, 16, ivory);
       for (let x of [4, w - 10]) {
         b(x, h - 34, 6, 34, "#91a6b0");
         b(x, h - 34, 2, 34, ivory);
@@ -176,7 +188,16 @@ export function frontage(c: Pen, o: Obj, face: number, lit: boolean) {
           }
         }
         b(w / 2 - 48, 2, 96, 16, inkBlue);
-        t("星港物流  " + String(id % 89).padStart(2, "0"), w / 2, 10, ivory);
+        sign(
+          c,
+          "星港物流  " + String(id % 89).padStart(2, "0"),
+          w / 2,
+          11,
+          92,
+          18,
+          ivory,
+          "星港物流",
+        );
       }
     }
     for (let i = 0; i < 24; i++)
@@ -296,11 +317,13 @@ export function frontage(c: Pen, o: Obj, face: number, lit: boolean) {
     b(x + 4, h - 31, 2, 19, "#4c3745");
     b(x + 8, h - 16, 1, 6, ivory);
   }
-  b(1, foot, w - 2, 19, a);
-  b(1, foot, w - 2, 1, "#ffd698");
+  b(1, foot - 2, w - 2, 22, a);
+  b(1, foot - 2, w - 2, 1, "#ffd698");
+  const vertical = foot >= 48 && w > 94 && n !== 9;
+  const center = w / 2;
   if (eat) {
-    b(4, foot + 3, w - 8, 14, "#522e36");
-    t(signs[n], w * 0.5, foot + 10, ivory);
+    b(4, foot, w - 8, 19, "#522e36");
+    sign(c, signs[n], center, foot + 9, w - 10, 20, ivory);
     for (let x = 5; x < w - 8; x += 13) {
       b(x, foot + 20, 11, 10, "#9e3939");
       b(x + 5, foot + 22, 1, 6, "#ebba85");
@@ -312,26 +335,32 @@ export function frontage(c: Pen, o: Obj, face: number, lit: boolean) {
       b(x - 2, foot + 25, 2, 9, ivory);
     }
   } else if (hotel) {
-    b(4, foot + 2, w - 8, 15, "#223258");
-    t(signs[n], w * 0.5, foot + 10, ivory);
+    b(4, foot, w - 8, 18, "#223258");
+    sign(c, signs[n], center, foot + 9, w - 10, 20, ivory);
     b(5, foot + 18, w - 10, 3, cyan);
     b(door - 6, foot + 20, 40, 6, "#475775");
     b(door - 6, foot + 25, 40, 2, ivory);
   } else {
     for (let x = 2; x < w - 2; x += 8)
       b(x, foot + 18, 8, 5, x % 16 === 2 ? ivory : a);
-    t(signs[n], w * 0.5 - 10, foot + 10, ivory);
-    for (let x of [7, 12, 17]) b(x, foot + 6, 3, 7, amber);
-    if (w > 120) t(letters[n], w - 25, foot + 10, ivory);
+    const english = center * 2 > 140;
+    const middle = center + (english ? -10 : 7);
+    const span = Math.min(78, w - 21);
+    b(middle - span / 2, foot - 1, span, 19, "#12233ddd");
+    sign(c, signs[n], middle, foot + 9, span - 2, 20, ivory);
+    if (middle - span / 2 > 20)
+      for (let x of [7, 12, 17]) b(x, foot + 6, 3, 7, amber);
+    if (english) sign(c, letters[n], center * 2 - 25, foot + 10, 44, 16, ivory);
   }
   for (let x of [0, w - 4]) {
     b(x, foot + 21, 4, 38, "#aca099");
     b(x + 2, foot + 22, 2, 36, "#42445b");
   }
-  if (h > 95 && w > 94 && n !== 9) {
-    b(w - 25, 6, 23, foot + 7, inkBlue);
-    b(w - 23, 7, 19, foot + 4, a);
+  if (vertical) {
+    b(w - 25, 3, 23, foot - 6, inkBlue);
+    b(w - 23, 4, 19, foot - 8, a);
     const short = signs[n].slice(-2);
-    for (let k = 0; k < 2; k++) t(short[k], w - 14, 17 + k * 14, ivory);
+    for (let k = 0; k < 2; k++)
+      sign(c, short[k], w - 14, 14 + k * 20, 19, 20, ivory);
   }
 }
