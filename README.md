@@ -70,8 +70,9 @@ npm start
 | npm run radio | Chrome 实驾至南堤，验证电台限时赛、导航、报名与个人计时奖励 |
 | npm run audit:map | 车道、转弯、发车位和出生位的车身包络检测，另用两分钟模拟检查 NPC 队列与间距 |
 | npm run lap | 飞燕在干燥、无交通的外圈做固定步长驾驶测试 |
-| npm run assets | Python 重建全部切片、校验并导出预览和 Viewer |
-| npm run pixels -- 参考目录 | 17527 端口，依次在参考目录和当前项目加载客户端。比较八个场景的 16 帧原始画面。参考目录需有 apps/client（含 public）和 packages，差异图写到 test-results/pixels |
+| npm run assets | Python 通过 Node 读取车型尺寸，重建切片并导出预览和 Viewer。追加 `-- --preview` 只生成预览与临时切片，追加 `-- --check` 重切比对两份部署条带 |
+| npm run pixels -- 参考目录 | 17527 端口，依次在参考目录和当前项目加载客户端。比较 11 个场景的 22 帧原始画面。参考目录需有 apps/client（含 public）和 packages，差异图写到 test-results/pixels |
+| npm run projection -- 参考目录 | 17528 端口，比较六车 256 个角度、三套改装、轮毂转动和车身姿态的投影像素。与 pixels 使用同一参考目录，需保留对应版本的车身素材 |
 | npm run review | 浏览器逐车八角度和分区截图，使用独立的美术检查页面 |
 | npm run format | 格式化开发源码 |
 

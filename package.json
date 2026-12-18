@@ -31,6 +31,7 @@
     "drift": "node tests/drift.mjs",
     "render": "node tests/render.mjs",
     "pixels": "node tests/pixels.mjs",
+    "projection": "node tests/projection.mjs",
     "heat": "tsx tests/heat.mjs",
     "crowd": "tsx tests/crowd.mjs"
   },
