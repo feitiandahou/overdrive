@@ -170,31 +170,20 @@ export function texture(o: Obj, face: number, lit = false) {
   }
   return bounded(tiles, key, c.canvas, 450);
 }
+// Express the 1 px core and the shoulder 45% of the way from radius
+// 1 to 25 as stops on the same zero-origin gradient used by shop lights.
 function wallSpot(c: Pen, u: number, v: number, hit: Bounce) {
-  const spot = c.createRadialGradient(u, v, 1, u, v, 25);
-  spot.addColorStop(0, hit.color + "ad");
-  spot.addColorStop(0.45, hit.color + "68");
+  const spot = c.createRadialGradient(u, v, 0, u, v, 25);
+  const color = (alpha: number) =>
+    hit.color +
+    Math.round(alpha * hit.power)
+      .toString(16)
+      .padStart(2, "0");
+  spot.addColorStop(1 / 25, color(173));
+  spot.addColorStop((1 + 24 * 0.45) / 25, color(104));
   spot.addColorStop(1, hit.color + "00");
-  c.save();
-  c.globalAlpha *= hit.power;
   c.fillStyle = spot;
   c.fillRect(u - 25, v - 25, 50, 50);
-  c.restore();
-}
-// Submit the same clipped additive gradient once during scene setup so the
-// first headlight touching a wall need not initialize it during a race.
-let warmed = false;
-export function prepareWallLight() {
-  if (warmed) return;
-  warmed = true;
-  const c = canvas(64, 64, { alpha: false });
-  c.transform(1, -0.12, 0, 1, 0, 6);
-  c.beginPath();
-  c.rect(0, 0, 60, 54);
-  c.clip();
-  c.globalCompositeOperation = "lighter";
-  wallSpot(c, 30, 45, { x: 0, y: 0, color: "#fff2c8", power: 0.5 });
-  canvas(64, 64).drawImage(c.canvas, 0, 0);
 }
 export function building(
   c: Pen,

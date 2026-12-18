@@ -8,13 +8,18 @@ if (!process.argv[2])
 const source = readFileSync(process.argv[2]);
 
 const dawn = process.argv.includes("--dawn");
+const ref = process.argv.indexOf("--reference");
+if (ref >= 0 && !process.argv[ref + 1])
+  throw Error("Missing reference directory");
 const modes = dawn
   ? ["dry", "night", "wet", "dry"]
-  : ["cold", "warm", "no-wall-light", "warm", "cold"];
+  : ref >= 0
+    ? ["reference", "current", "no-wall-light", "current", "reference"]
+    : ["current", "no-wall-light", "current"];
 for (const mode of modes) {
-  const root = resolve(".");
+  const root = resolve(mode === "reference" ? process.argv[ref + 1] : ".");
   const server = await createServer({
-    root: resolve("apps/client"),
+    root: resolve(root, "apps/client"),
     configFile: false,
     optimizeDeps: { noDiscovery: true, include: [] },
     server: {
@@ -28,16 +33,10 @@ for (const mode of modes) {
         name: "isolate-render-pass",
         enforce: "pre",
         transform(code, id) {
-          if (dawn || mode === "warm" || !id.endsWith("/scene.ts")) return;
-          if (
-            !code.includes("prepareWallLight();") ||
-            !code.includes("bounce.get(o)")
-          )
+          if (mode !== "no-wall-light" || !id.endsWith("/scene.ts")) return;
+          if (!code.includes("bounce.get(o)"))
             throw Error("Scene hooks changed: update raster controls");
-          const cold = code.replace("prepareWallLight();", "");
-          return mode === "cold"
-            ? cold
-            : cold.replace("bounce.get(o)", "undefined");
+          return code.replace("bounce.get(o)", "undefined");
         },
       },
     ],
