@@ -6,6 +6,10 @@ import { setTimeout as wait } from "node:timers/promises";
 import WebSocket from "ws";
 import { chromium } from "playwright-core";
 import { drive, startFor, waveTicks } from "./mixed-drivers.mjs";
+import { Decoder } from "../packages/protocol/delta.ts";
+
+const recorder = process.env.MIXED_RECORD === "1" ? new Decoder() : null;
+const recording = [];
 
 const seconds = Number(process.env.MIXED_SECONDS ?? 1800);
 const traceTick = Number(process.env.MIXED_TRACE_TICK ?? 0);
@@ -66,7 +70,13 @@ function receive(p, raw, m = JSON.parse(raw.toString())) {
   const state = m.delta.base;
   p.online = state.online;
   p.ack = state.ack;
-  if (p === watch) latest = state;
+  if (p === watch) {
+    latest = state;
+    if (recorder) {
+      const snapshot = recorder.unpack(m.delta);
+      if (state.tick <= 3600) recording.push(JSON.stringify(snapshot));
+    }
+  }
   if (!started) return;
   const size = Buffer.byteLength(raw);
   if (p.last) {
@@ -387,6 +397,8 @@ try {
   }
   const report = { elapsed, render, network, stats, results, errors, timeline };
   writeFileSync(folder + "/report.json", JSON.stringify(report, null, 2));
+  if (recorder)
+    writeFileSync(folder + "/scene.json", "[" + recording.join(",") + "]");
   console.log({ render, network });
   assert.deepEqual(errors, []);
   assert.equal(stats.online, 32);
